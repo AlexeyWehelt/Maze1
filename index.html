@@ -85,6 +85,22 @@ button { font: inherit; cursor: pointer; }
 .touch .hud { left: calc(16px + env(safe-area-inset-left, 0px)); right: calc(16px + env(safe-area-inset-right, 0px)); }
 .overlay { overflow: auto; align-items: safe center; }
 @media (max-height: 480px) { .card { padding: 14px 18px; gap: 8px; max-width: 40rem; } .card h1 { font-size: 30px; } .card p { font-size: 13px; line-height: 1.35; } .keys { font-size: 12.5px; gap: 3px 12px; } #compass { width: 56px; height: 56px; } .stat { padding: 5px 9px; font-size: 12px; } }
+.mic { display: grid; gap: 6px; justify-items: start; }
+.mic p { margin: 0; font-size: 13px; line-height: 1.4; color: #3e4430; } .mic p.bad { color: #9a1a10; font-weight: 700; }
+.mic button, #filmBar button { background: rgba(255,255,255,.6); color: var(--ink); border: 1.5px solid var(--graphite); border-radius: 6px; padding: 6px 14px; font-size: 14px; font-weight: 700; }
+.mic button:focus-visible, #filmBar button:focus-visible { outline: 2px solid var(--mark); outline-offset: 2px; }
+.meter { display: inline-block; width: 11rem; max-width: 100%; height: 10px; border-radius: 5px; background: rgba(31,35,24,.18); overflow: hidden; vertical-align: middle; }
+.meter i { display: block; height: 100%; width: 0; background: #2f8a3a; transition: width .08s linear; }
+.stat .meter { width: 54px; height: 7px; }
+.touch #micWrap { display: none; }
+.prize { display: grid; gap: 6px; justify-items: start; } .prize .go:disabled { opacity: .55; cursor: default; }
+.go.plain { background: transparent; color: var(--graphite); border: 1.5px solid var(--graphite); }
+#filmUI { display: none; position: absolute; inset: 0; pointer-events: none; }
+#filmUI::before, #filmUI::after { content: ""; position: absolute; left: 0; right: 0; height: 9%; background: #000; } #filmUI::before { top: 0; } #filmUI::after { bottom: 0; }
+#filmCap { position: absolute; left: 4%; bottom: 11%; font-family: var(--display); font-weight: 700; font-size: clamp(28px, 6vw, 50px); color: #fffbe8; text-shadow: 0 2px 10px rgba(0,0,0,.8); }
+#filmBar { position: absolute; z-index: 1; right: 4%; bottom: calc(1.6% + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; gap: 10px; pointer-events: auto; } #filmBar button { background: var(--panel); padding: 4px 12px; }
+#filmNum { color: #fffbe8; font-family: var(--mono); font-size: 13px; }
+.film #filmUI { display: block; } .film .hud, .film .stick, .film .look, .film .restart, .film #danger { display: none !important; }
 .restart { position: absolute; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; font-size: 13px; }
 </style>
 
@@ -104,6 +120,7 @@ button { font: inherit; cursor: pointer; }
       <span><b>Путь</b><em id="dist">0 м</em></span>
       <span><b>Места</b><em id="lands">1/28</em></span>
       <span id="onlineWrap" hidden><b>Игроки</b><em id="online">1</em></span>
+      <span id="micWrap" hidden><b>Голос</b><span class="meter"><i></i></span></span>
     </div>
     <div class="right">
       <svg id="compass" viewBox="-50 -50 100 100" role="img" aria-label="Компас">
@@ -126,6 +143,7 @@ button { font: inherit; cursor: pointer; }
   <div class="stick" id="stick" aria-label="Движение: вперёд, назад, вбок"><i></i><i></i><i></i><i></i><div class="knob" id="knob"></div></div>
   <div class="look" id="look" aria-label="Обзор: водите пальцем, как по тачпаду"><span>обзор</span></div>
   <button class="restart" id="restart">Заново <kbd>R</kbd></button>
+  <div id="filmUI"><div id="filmCap"></div><div id="filmBar"><span id="filmNum"></span><button type="button" id="filmSkip">Дальше</button><button type="button" id="filmEnd">Закрыть</button></div></div>
   <div id="rotate">Поверните телефон горизонтально</div>
   <div class="overlay" id="intro">
     <div class="card">
@@ -135,6 +153,13 @@ button { font: inherit; cursor: pointer; }
         <div id="netFields" hidden>
           <label for="pname">Имя<input id="pname" name="pname" maxlength="16" autocomplete="username" autocapitalize="off" spellcheck="false"></label>
           <label for="pcode">Пароль из 4 цифр<input id="pcode" name="pcode" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="••••"></label>
+        </div>
+        <div class="mic">
+          <p>На финише ждёт приз, и для него нужен ваш голос. Он записывается во время игры, хранится только в этой вкладке и никуда не отправляется.</p>
+          <button type="button" id="micBtn">Включить микрофон</button>
+          <span class="meter" id="micMeter" hidden><i></i></span>
+          <p id="micMsg" role="status"></p>
+          <button type="button" id="micSkip" hidden>Играть без голоса</button>
         </div>
         <button class="go" id="start" type="submit">Войти</button>
         <p id="loginMsg" role="alert"></p>
@@ -156,7 +181,8 @@ button { font: inherit; cursor: pointer; }
       <div class="result" id="result"></div>
       <p id="best"></p>
       <ol id="top" class="top"></ol>
-      <button class="go" id="again">Пройти ещё раз</button>
+      <div class="prize"><button class="go" id="prize" disabled>Монтируем приз…</button><p id="prizeNote" class="note"></p></div>
+      <button class="go plain" id="again">Пройти ещё раз</button>
     </div>
   </div>
 </div>
@@ -835,7 +861,8 @@ const MAZE = {"w":284,"h":266,"grid":"//////////////////////////////////////////
   // a few real lights follow the torches nearest to the player
   const torchLights = (LOW ? [0, 1] : [0, 1, 2]).map(() => { const l = new THREE.PointLight(0xff9a48, 0, 2.6, 1.3); scene.add(l); return l; });
   function updateTorches(now) {
-    for (const t of torches) { const k = 1 + Math.sin(now * .011 + t.ph) * .08 + Math.sin(now * .027 + t.ph * 2) * .06; t.f.scale.set(.16 * k, .21 * k, 1); t.k = k; t.d = (t.x - st.x) ** 2 + (t.z - st.z) ** 2; }
+    const at = film ? film.hero : st;
+    for (const t of torches) { const k = 1 + Math.sin(now * .011 + t.ph) * .08 + Math.sin(now * .027 + t.ph * 2) * .06; t.f.scale.set(.16 * k, .21 * k, 1); t.k = k; t.d = (t.x - at.x) ** 2 + (t.z - at.z) ** 2; }
     const near = torches.slice().sort((a, b) => a.d - b.d);
     // away from the cave the torch lights are switched off altogether, which makes every pixel cheaper
     const lit = near.length > 0 && near[0].d <= 36; for (const l of torchLights) l.visible = lit;
@@ -997,6 +1024,7 @@ const MAZE = {"w":284,"h":266,"grid":"//////////////////////////////////////////
   let startAngle = 0, bestRun = -1;
   for (let i = 0; i < 32; i++) { const a = i / 32 * Math.PI * 2; let d = 0; while (d < 6 && !wallAt(Math.floor((SX + Math.cos(a) * d) * K), Math.floor((SZ + Math.sin(a) * d) * K))) d += .05; if (d > bestRun) { bestRun = d; startAngle = a; } }
   function fresh() { return { y: 0, vy: 0, ground: true, x: SX, z: SZ, a: startAngle, t: 0, d: 0, running: false, won: false, rev: new Uint8Array(RW * RH), lands: [zoneAt(SX, SZ)] }; }
+  let film = null;   // the prize film while it is being shown
   let st = fresh(), showMap = false, lastM = 0;
 
   // Anything taller than your feet (plus a small step) blocks you; lower things can be jumped onto
@@ -1043,8 +1071,9 @@ const MAZE = {"w":284,"h":266,"grid":"//////////////////////////////////////////
     keys[k] = true;
     // secret: press M twice quickly to toggle the map
     if ((k === "m" || k === "ь") && !e.repeat) secretTap();
-    if ((k === "r" || k === "к") && !e.repeat && !cut && intro.hidden) { restart(); resetWorld(); }
-    if (k === "enter") { if (!intro.hidden) loginForm.requestSubmit(); else if (!win.hidden) { restart(); resetWorld(); } }
+    if ((k === "r" || k === "к") && !e.repeat && !cut && !film && intro.hidden) { restart(); resetWorld(); }
+    if (film) { if (k === "escape") endFilm(); else if ((k === " " || k === "enter") && !e.repeat) film.clip && nextClip(); return; }
+    if (k === "enter") { if (!intro.hidden) loginForm.requestSubmit(); else if (!win.hidden && !prizeBtn.disabled) startFilm(); }
   });
   addEventListener("keyup", e => { keys[e.key.toLowerCase()] = false; });
   addEventListener("blur", () => { for (const k in keys) keys[k] = false; });
@@ -1097,8 +1126,9 @@ const MAZE = {"w":284,"h":266,"grid":"//////////////////////////////////////////
   const intro = document.getElementById("intro"), win = document.getElementById("win");
   let zoneTimer = 0, curZone = -1, zoneHold = 0, pendingZone = -1;
   function showZone() {}
-  function begin() { audioInit(); goLandscape(); intro.hidden = true; st.running = true; curZone = zoneAt(st.x, st.z); }
-  function restart() { st = fresh(); pitch = 0; win.hidden = true; st.running = intro.hidden; curZone = zoneAt(st.x, st.z); reveal(); updateHud(); drawMini(); }
+  function begin() { if (isTouch) addEventListener("pointerup", () => { if (!document.fullscreenElement) goLandscape(); }, { once: true });   // the microphone question may have used up the tap that full screen needs
+    audioInit(); micLive(true); goLandscape(); intro.hidden = true; st.running = true; curZone = zoneAt(st.x, st.z); }
+  function restart() { if (st.won) recReset(); micLive(true); st = fresh(); pitch = 0; win.hidden = true; st.running = intro.hidden; curZone = zoneAt(st.x, st.z); reveal(); updateHud(); drawMini(); }
   document.getElementById("restart").addEventListener("click", () => { if (cut) return; audioInit(); restart(); resetWorld(); });
   document.getElementById("again").addEventListener("click", () => { audioInit(); restart(); resetWorld(); });
 
@@ -1149,13 +1179,15 @@ const MAZE = {"w":284,"h":266,"grid":"//////////////////////////////////////////
   function finish() {
     releaseMouse();
     st.won = true; st.running = false;
+    // keep recording for a moment: the shout of joy belongs in the film
+    mark("finish", 6, nowS()); rec.tail = 2.8; prizeBtn.disabled = true; prizeBtn.textContent = "Монтируем приз…"; prizeNote.textContent = "";
     document.getElementById("result").textContent = fmt(st.t) + " · " + Math.round(st.d) + " м · мест " + st.lands.length + "/28";
     let best = null; try { best = parseFloat(localStorage.getItem("sticker-maze-best" + ROOM)); } catch (e) {}
     const bestEl = document.getElementById("best");
     if (!best || st.t < best) { try { localStorage.setItem("sticker-maze-best" + ROOM, String(st.t)); } catch (e) {} bestEl.textContent = best ? "Новый рекорд. Прошлый: " + fmt(best) + "." : "Первое прохождение. Попробуйте быстрее или загляните во все 28 мест."; }
     else bestEl.textContent = "Ваш рекорд: " + fmt(best) + ".";
     if (NET.on) NET.backend.saveBest(NET.me, Math.round(st.t * 10) / 10).then(showTop).catch(() => {}); else showTop();
-    win.hidden = false; document.getElementById("again").focus();
+    win.hidden = false;
   }
 
   // ---------- dinosaurs ----------
@@ -1388,7 +1420,7 @@ const MAZE = {"w":284,"h":266,"grid":"//////////////////////////////////////////
     bx(.05, .12, .09, shirt, 0, .18, 0, human);
     const aL = bx(.025, .1, .025, shirt, 0, .19, .06, human), aR = bx(.025, .1, .025, shirt, 0, .19, -.06, human);
     bx(.06, .06, .06, skin, 0, .27, 0, human); bx(.064, .02, .064, hair, 0, .305, 0, human);
-    human.userData.arms = [aL, aR]; }
+    human.userData.arms = [aL, aR]; human.userData.shirt = shirt; }
 
   const dinos = [], MAX_DINOS = 10; let dinoSeq = 0;
   function addDino(id, x, z, a) {
@@ -1493,8 +1525,11 @@ const MAZE = {"w":284,"h":266,"grid":"//////////////////////////////////////////
     for (let i = 1; i < n; i++) { const t = i / n, w = bits[idxOf(x1 + (x2 - x1) * t, z1 + (z2 - z1) * t)] === 1; if (w && !inWall) count++; inWall = w; }
     return count;
   }
+  const ME = () => st;
   // loudness fades out by ~9 m; each wall in between cuts it hard and muffles it
   function spatial(d) {
+    // in the film you hear from the camera, and only the film's dinosaurs
+    const st = film ? film.ear : ME(); if (film && !d.actor) return { vol: 0, pan: 0, walls: 0 };
     const dx = d.x - st.x, dz = d.z - st.z, dist = Math.hypot(dx, dz);
     let vol = Math.max(0, 1 - dist / DINO.hearRange) ** 2;
     const walls = vol > .005 ? wallsBetween(st.x, st.z, d.x, d.z) : 0;
@@ -1540,7 +1575,7 @@ const MAZE = {"w":284,"h":266,"grid":"//////////////////////////////////////////
     voice({ out, t, dur, f0: rr(42, 60), contour: [[.3, rr(1.05, 1.2)], [1, rr(.7, .9)]], formants: [[rr(200, 260), 3, 1], [rr(550, 700), 5, .5], [1200, 6, .12]], flutter: rr(.5, .9), breath: [500, .25], drive: 2.5 });
     if (rnd() < .5) { const n = noiseSrc(t + dur * .9, .35), b = band(700, .6), g = actx.createGain(); aenv(g, t + dur * .9, .03, .15, .05, .25); n.connect(b).connect(g).connect(out); } }
   // the scream when it spots you: a sharp inhale, a tearing screech over a deep roar, and a chest-thump
-  function sScream(d) { if (!actx) return; const s = spatial(d); const vol = Math.min(1.3, Math.max(.4, s.vol * 1.4) * Math.pow(.25, s.walls));
+  function sScream(d) { if (!actx || (film && !d.actor)) return; const s = spatial(d); const vol = Math.min(1.3, Math.max(.4, s.vol * 1.4) * Math.pow(.25, s.walls));
     const t = actx.currentTime, out = outNode(vol, s.pan, s.walls, .7), half = actx.createGain(); half.gain.value = .55; half.connect(out);
     const n = noiseSrc(t, .4), bp = band(500, 1.2), ng = actx.createGain(); bp.frequency.setValueAtTime(400, t); bp.frequency.exponentialRampToValueAtTime(2200, t + .35); aenv(ng, t, .15, .35, .1, .12); n.connect(bp).connect(ng).connect(out);
     const t1 = t + .32, dur = rr(1.9, 2.3);
@@ -1593,7 +1628,7 @@ const MAZE = {"w":284,"h":266,"grid":"//////////////////////////////////////////
     { f: 1100, q: 2, dur: .05, vol: .15, thump: 1, wet: .6 } // cave rock
   ];
   function playerStep(loud = 1) {
-    if (!actx) return; const sp = STEP_SOUND[biomeAt(st.x, st.z)], t = actx.currentTime, out = outNode(sp.vol * loud * rr(.8, 1.15), rr(-.1, .1), 0, sp.wet || .12);
+    if (!actx) return; const sp = STEP_SOUND[biomeAt((film ? film.hero : st).x, (film ? film.hero : st).z)], t = actx.currentTime, out = outNode(sp.vol * loud * rr(.8, 1.15), rr(-.1, .1), 0, sp.wet || .12);
     const n = noiseSrc(t, sp.dur), b = band(sp.f * rr(.85, 1.15), sp.q), g = actx.createGain(); aenv(g, t, .004, 1, 0, sp.dur); n.connect(b).connect(g).connect(out);
     if (sp.grit) for (let i = 0; i < 4; i++) { const tt = t + rnd() * sp.dur, n2 = noiseSrc(tt, .01), g2 = actx.createGain(); aenv(g2, tt, .001, .6, 0, .01); n2.connect(band(5000, 2)).connect(g2).connect(out); }
     if (sp.tick) { const n2 = noiseSrc(t + .02, .02), g2 = actx.createGain(); aenv(g2, t + .02, .001, .7, 0, .02); n2.connect(band(6000, 3)).connect(g2).connect(out); }
@@ -1794,7 +1829,7 @@ const MAZE = {"w":284,"h":266,"grid":"//////////////////////////////////////////
   // ---- the catch: a 5-second scene of the dinosaur eating the little person ----
   let cut = null;
   function startCatch(d) {
-    st.running = false; releaseMouse(); endDrag();
+    st.running = false; releaseMouse(); endDrag(); mark("caught", 7, nowS());
     dinos.forEach(d => { if (d.gv) stopGrowl(d); });
     const hx = st.x, hz = st.z, face = Math.atan2(d.z - hz, d.x - hx);
     // place the dinosaur just in front of the person, facing them
@@ -1811,8 +1846,8 @@ const MAZE = {"w":284,"h":266,"grid":"//////////////////////////////////////////
     cut = { t: 0, d, hx, hz, mx, mz, cam: cam || { ang: face + Math.PI, r: .35 }, chomps: 0, face };
     dangerEl.style.opacity = .6; sTragic(); sScream(d);
   }
-  function updateCatch(dt) {
-    const c = cut, d = c.d; c.t += dt; const t = c.t;
+  // the pose of the dinosaur and the little person t seconds into the catch
+  function poseCatch(c, d, t) {
     let rear = 0, lunge = 0, jawOpen = 1;
     if (t < 1.2) { rear = t / 1.2; jawOpen = t / 1.2; }
     else if (t < 1.6) { const k = (t - 1.2) / .4; rear = 1 - k * 1.6; lunge = k; jawOpen = 1 - k; }
@@ -1827,6 +1862,10 @@ const MAZE = {"w":284,"h":266,"grid":"//////////////////////////////////////////
     if (t > 1.3 && t < 1.8) { const k = (t - 1.3) / .5; d.g.updateMatrixWorld(true); const m = d.head.localToWorld(new THREE.Vector3(.12, -.02, 0));
       human.position.set(c.hx + (m.x - c.hx) * k, m.y * k * .85, c.hz + (m.z - c.hz) * k); human.scale.setScalar(1 - k * .75); human.rotation.z = k * 1.4; }
     if (t >= 1.8) human.visible = false;
+  }
+  function updateCatch(dt) {
+    const c = cut, d = c.d; c.t += dt; const t = c.t;
+    poseCatch(c, d, t);
     if (t > 1.5 && c.chomps < 5 && t > 1.5 + c.chomps * .4) { c.chomps++; sChomp(); }
     // camera slowly circles the scene
     const ca = c.cam.ang + t * .12, r = c.cam.r;
@@ -1920,13 +1959,13 @@ const MAZE = {"w":284,"h":266,"grid":"//////////////////////////////////////////
     const g = new THREE.Group(); let hsh = 0; for (const ch of name) hsh = (hsh * 31 + ch.charCodeAt(0)) >>> 0;
     const shirt = dm(new THREE.Color().setHSL((hsh % 360) / 360, .65, .5).getHex()), skin = dm(0xf0c8a0), pants = dm(0x2a2e3a), hair = dm(0x3a2a1a);
     const legL = bx(.035, .12, .035, pants, 0, .06, .025, g), legR = bx(.035, .12, .035, pants, 0, .06, -.025, g);
-    bx(.05, .12, .09, shirt, 0, .18, 0, g); bx(.025, .1, .025, shirt, 0, .19, .06, g); bx(.025, .1, .025, shirt, 0, .19, -.06, g);
+    bx(.05, .12, .09, shirt, 0, .18, 0, g); const armL = bx(.025, .1, .025, shirt, 0, .19, .06, g), armR = bx(.025, .1, .025, shirt, 0, .19, -.06, g);
     bx(.06, .06, .06, skin, 0, .27, 0, g); bx(.064, .02, .064, hair, 0, .305, 0, g); bx(.012, .012, .03, pants, .031, .275, 0, g);
     const cv = document.createElement("canvas"); cv.width = 256; cv.height = 64; const c = cv.getContext("2d");
     c.font = "bold 34px sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; const w = Math.min(244, c.measureText(name).width + 24);
     c.fillStyle = "rgba(20,22,16,.7)"; c.fillRect(128 - w / 2, 8, w, 48); c.fillStyle = "#fffbe8"; c.fillText(name, 128, 34, 236);
     const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false })); label.scale.set(.44, .11, 1); label.position.y = .43; g.add(label);
-    g.scale.setScalar(1.3); scene.add(g); return { g, legL, legR };
+    g.scale.setScalar(1.3); scene.add(g); return { g, legL, legR, armL, armR, shirt };
   }
   function activePlayers() {
     const L = [];
@@ -2044,11 +2083,12 @@ const MAZE = {"w":284,"h":266,"grid":"//////////////////////////////////////////
   loginForm.addEventListener("submit", async e => {
     e.preventDefault(); if (loggingIn || intro.hidden) return;
     audioInit();
-    if (!NET.backend) { begin(); return; }
+    if (!NET.backend) { if (mic.skip || await askMic()) begin(); return; }
     const name = nameEl.value.trim(), code = codeEl.value.trim(), key = keyOf(name);
     if (!key) { msgEl.textContent = "Введите имя."; nameEl.focus(); return; }
     if (!/^\d{4}$/.test(code)) { msgEl.textContent = "Пароль — это четыре цифры."; codeEl.focus(); return; }
-    loggingIn = true; msgEl.textContent = "Входим…";
+    msgEl.textContent = ""; if (!mic.skip && !await askMic()) return;
+    if (loggingIn) return; loggingIn = true; msgEl.textContent = "Входим…";
     try {
       const res = await NET.backend.login(key, name, await hashCode(key, code));
       if (!res.ok) { msgEl.textContent = "Неверный пароль, либо игрок с таким именем уже есть. Введите правильный пароль или выберите другое имя."; loggingIn = false; codeEl.select(); return; }
@@ -2061,6 +2101,186 @@ const MAZE = {"w":284,"h":266,"grid":"//////////////////////////////////////////
     } catch (err) { msgEl.textContent = "Не получилось связаться с сервером. Проверьте интернет и попробуйте ещё раз."; }
     loggingIn = false;
   });
+
+  // ---------- the prize: a film of the most dramatic moments, seen from outside, with the player's own voice ----------
+  // The last half a minute of movement and voice is always kept in memory. When something happens (spotted, chased, caught,
+  // escaped, a shout, the finish) that stretch is cut out as a clip. Nothing leaves this browser tab.
+  const mic = { on: false, skip: false, asking: false, stream: null, node: null, chunks: [], db: -90, floor: -55, level: 0, loud: 0 };
+  const micMsg = document.getElementById("micMsg"), micBtn = document.getElementById("micBtn"), micSkip = document.getElementById("micSkip"), micFills = document.querySelectorAll(".meter i"), micWrap = document.getElementById("micWrap");
+  const KEEP = 28, nowS = () => performance.now() / 1000;
+  function onVoice(f, d) {
+    let e = 0, dc = 0; for (let i = 0; i < d.length; i++) dc += d[i]; dc /= d.length;
+    const pcm = new Int16Array(d.length); for (let i = 0; i < d.length; i++) { const v = d[i] - dc; e += v * v; pcm[i] = Math.max(-1, Math.min(1, v)) * 32767; }
+    mic.db = 10 * Math.log10(e / d.length + 1e-9);
+    // the room's own noise is learned: the floor drops quickly and rises slowly
+    mic.floor += (mic.db - mic.floor) * (mic.db < mic.floor ? .25 : .004); mic.floor = Math.max(-75, Math.min(-35, mic.floor));
+    mic.level = Math.max(0, Math.min(1, (mic.db - mic.floor - 8) / 32)); mic.loud = mic.db > -44 && mic.db > mic.floor + 17 ? mic.loud + 1 : 0;
+    mic.chunks.push({ f, pcm, level: mic.level }); const old = f - KEEP * actx.sampleRate; while (mic.chunks.length && mic.chunks[0].f < old) mic.chunks.shift();
+  }
+  async function listen(stream) {
+    const src = actx.createMediaStreamSource(stream), mute = actx.createGain(); mute.gain.value = 0; mute.connect(actx.destination);
+    try {
+      const code = "registerProcessor('voice-tap', class extends AudioWorkletProcessor { constructor() { super(); this.b = new Float32Array(2048); this.n = 0; } process(i) { const c = i[0][0]; if (c) for (let k = 0; k < c.length; k++) { if (!this.n) this.f = currentFrame + k; this.b[this.n++] = c[k]; if (this.n === 2048) { this.port.postMessage({ f: this.f, d: this.b.slice() }); this.n = 0; } } return true; } })";
+      const url = URL.createObjectURL(new Blob([code], { type: "text/javascript" })); await actx.audioWorklet.addModule(url); URL.revokeObjectURL(url);
+      mic.node = new AudioWorkletNode(actx, "voice-tap"); mic.node.port.onmessage = e => onVoice(e.data.f, e.data.d);
+    } catch (err) {   // older browsers
+      mic.node = actx.createScriptProcessor(2048, 1, 1); let f = -1; mic.node.onaudioprocess = e => { const here = Math.round(actx.currentTime * actx.sampleRate); if (f < 0 || Math.abs(here - f) > 16384) f = here; onVoice(f, e.inputBuffer.getChannelData(0)); f += 2048; };
+    }
+    src.connect(mic.node); mic.node.connect(mute); mic.src = src;
+  }
+  function showMic(text, bad) { micMsg.textContent = text; micMsg.classList.toggle("bad", !!bad); micBtn.hidden = mic.on; micSkip.hidden = !bad; document.getElementById("micMeter").hidden = !mic.on; micWrap.hidden = !mic.on; }
+  // true when the microphone is ready
+  async function askMic() {
+    if (mic.on) return true; if (mic.asking) return false;
+    audioInit(); if (!actx || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { showMic("Этот браузер не даёт доступ к микрофону. Откройте игру в Chrome, Edge или Safari по ссылке https.", true); return false; }
+    mic.asking = true; showMic("Разрешите доступ к микрофону в окне браузера.");
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false } });
+      await listen(s); mic.stream = s; mic.on = true; mic.skip = false; showMic("Микрофон включён. Скажите что-нибудь: полоска должна двигаться.");
+      s.getAudioTracks()[0].addEventListener("ended", () => { mic.on = false; mic.chunks = []; mic.level = 0; showMic("Микрофон отключился. Включите его ещё раз.", true); });
+    } catch (e) {
+      showMic(e.name === "NotFoundError" ? "Микрофон не найден. Подключите его и попробуйте ещё раз." : e.name === "NotReadableError" ? "Микрофон занят другой программой. Закройте её и попробуйте ещё раз." : "Нет доступа к микрофону. Разрешите его в настройках сайта (значок слева от адреса) и попробуйте ещё раз.", true);
+    }
+    mic.asking = false; return mic.on;
+  }
+  const micLive = v => { if (mic.stream) for (const t of mic.stream.getAudioTracks()) t.enabled = v; };
+  micBtn.addEventListener("click", askMic);
+  micSkip.addEventListener("click", () => { mic.skip = true; loginForm.requestSubmit(); });
+
+  // ---- recording ----
+  const rec = { st: null, run: 0, frames: [], marks: [], clips: [], acc: 0, tail: 0, modes: new Map(), closest: null, voiceT: -99, chaseT: -99, walkT: 0, lastEnd: 0 };
+  const prizeBtn = document.getElementById("prize"), prizeNote = document.getElementById("prizeNote");
+  function recReset() { rec.frames = []; rec.marks = []; rec.clips = []; rec.tail = 0; rec.closest = null; rec.lastEnd = 0; }
+  const mark = (kind, score, t) => rec.marks.push({ kind, score, t, run: rec.run });
+  function recTick(dt) {
+    const w = Math.round(mic.level * 100) + "%"; for (const m of micFills) m.style.width = w;
+    if (!intro.hidden || film) return;
+    if (!st.running && !cut && rec.tail <= 0) return;
+    const t = nowS(), mine = NET.on ? NET.me : "me";
+    if (st !== rec.st) { rec.st = st; rec.run++; rec.modes.clear(); rec.closest = null; rec.walkT = t; }
+    rec.acc += dt;
+    if (rec.acc >= .045) { rec.acc = 0;
+      rec.frames.push({ t, run: rec.run, x: st.x, y: st.y, z: st.z, a: st.a, v: mic.on ? mic.level : 0, cut: cut ? { t: cut.t, hx: cut.hx, hz: cut.hz, face: cut.face, id: cut.d.id } : null,
+        d: dinos.filter(d => Math.hypot(d.x - st.x, d.z - st.z) < 8).map(d => ({ id: d.id, x: d.x, y: d.y, z: d.z, a: d.a, anger: d.anger, ph: d.phase, mode: d.mode, dead: d.dead })),
+        p: Object.values(NET.players).filter(p => p.s === 1 && Math.hypot(p.x - st.x, p.z - st.z) < 8).map(p => ({ id: p.key, n: p.name, x: p.x, y: p.y, z: p.z, a: p.a })) });
+      while (rec.frames.length && rec.frames[0].t < t - KEEP) rec.frames.shift(); }
+    if (st.running) {
+      let near = Infinity;
+      for (const d of dinos) { const was = rec.modes.get(d.id) || "calm", me = d.tid === mine && !d.dead; rec.modes.set(d.id, me ? d.mode : "calm"); if (me && hunting(d)) near = Math.min(near, Math.hypot(d.x - st.x, d.z - st.z));
+        if (me && d.mode === "alert" && was === "calm") mark("spotted", 2, t);
+        if (!hunting(d) && (was === "chase" || was === "rage")) mark("escape", 3.2, t - DINO.forget); }
+      rec.near = near;
+      // the closest call of a chase: the distance has bottomed out and is growing again
+      const c = rec.closest; if (near < 2.2 && (!c || near < c.d)) rec.closest = { d: near, t }; else if (c && near > c.d + .5) { if (c.t - rec.chaseT > 6) { mark("chase", 2.5 + (2.2 - c.d) * 2.2, c.t); rec.chaseT = c.t; } rec.closest = null; }
+      if (mic.on && mic.loud >= 3 && t - rec.voiceT > 5) { mark("voice", 1.2 + mic.level * 3.5, t); rec.voiceT = t; }
+      if (t - rec.walkT > 22) { rec.walkT = t; mark("walk", .3, t - 3); }   // quiet strolls are only used when nothing better happened
+    }
+    // a moment is cut out once it is over
+    if (rec.marks.length) { const last = Math.max(...rec.marks.map(m => m.t)), first = Math.min(...rec.marks.map(m => m.t)), hard = rec.marks.some(m => m.kind === "caught" || m.kind === "finish"); if (!hard && (t > last + 3.2 && !(st.running && rec.near < 3) || t - first > 11)) cutClip(); else if (hard && rec.tail <= 0 && t > last + 4.6) cutClip(); }
+    if (rec.tail > 0) { rec.tail -= dt; if (rec.tail <= 0) { cutClip(); micLive(false); const n = pickClips().length; prizeBtn.disabled = !n; prizeBtn.textContent = "Смотреть приз"; prizeNote.textContent = n ? "Фильм о вашем пути: самые острые моменты со стороны" + (mic.on ? " и ваш голос." : ".") : ""; if (n) prizeBtn.focus(); } }
+  }
+  function cutClip() {
+    const M = rec.marks; rec.marks = []; if (!M.length) return;
+    const best = M.reduce((a, b) => b.score > a.score ? b : a), same = M.filter(m => m.run === best.run), after = { caught: 4.4, finish: 2.5 }[best.kind] || 2.8;
+    let b = Math.max(best.t + after, Math.min(best.t + 6, Math.max(...same.map(m => m.t)) + 2.5)), a = Math.max(best.t - 7, Math.min(best.t - 4, Math.min(...same.map(m => m.t)) - 2)); if (best.kind === "caught") b = best.t + 4.4;
+    a = Math.max(a, rec.lastEnd); const F = rec.frames.filter(f => f.run === best.run && f.t >= a && f.t <= b); if (F.length < 25) return;
+    a = F[0].t; b = F[F.length - 1].t; rec.lastEnd = b; let voice = null, loud = 0, peak = 0;
+    if (mic.on && mic.chunks.length) { const sr = actx.sampleRate, off = nowS() - actx.currentTime, f0 = Math.round((a - off + .05) * sr), n = Math.ceil((b - a) * sr); voice = new Int16Array(n);
+      for (const c of mic.chunks) { const at = c.f - f0; if (at + c.pcm.length <= 0 || at >= n) continue; const from = Math.max(0, -at), to = Math.min(c.pcm.length, n - at); voice.set(c.pcm.subarray(from, to), at + from); loud = Math.max(loud, c.level); }
+      for (let i = 0; i < n; i++) { const v = Math.abs(voice[i]); if (v > peak) peak = v; } voice = { pcm: voice, sr, peak: peak / 32767 }; }
+    rec.clips.push({ kind: best.kind, F, a, len: b - a, peakT: best.t - a, voice, score: best.score + .3 * same.reduce((s, m) => s + (m === best ? 0 : m.score), 0) + loud * 4 });
+    if (rec.clips.length > 10) { let w = -1; rec.clips.forEach((c, i) => { if (c.kind !== "finish" && (w < 0 || c.score < rec.clips[w].score)) w = i; }); rec.clips.splice(w, 1); }
+  }
+  // the best four, not all of one kind, in the order they happened; the finish closes the film
+  function pickClips() {
+    const pool = rec.clips.filter(c => c.kind !== "finish"), out = [], n = {};
+    while (out.length < 4 && pool.length) { let bi = 0, bs = -1; pool.forEach((c, i) => { const s = c.score * Math.pow(.6, n[c.kind] || 0); if (s > bs) { bs = s; bi = i; } }); const c = pool.splice(bi, 1)[0]; if (c.kind === "walk" && out.length > 1) continue; n[c.kind] = (n[c.kind] || 0) + 1; out.push(c); }
+    return out.concat(rec.clips.filter(c => c.kind === "finish")).sort((a, b) => a.a - b.a);
+  }
+
+  // ---- the screening ----
+  const FILM_CAP = { spotted: "Вас заметили", chase: "На волосок", caught: "Попались!", escape: "Ушли от погони", voice: "Крик души", walk: "Затишье", finish: "Выход!" };
+  const capEl = document.getElementById("filmCap"), numEl = document.getElementById("filmNum"), cast = { dinos: [], people: new Map(), hero: null };
+  const waveTex = (() => { const c = document.createElement("canvas"); c.width = c.height = 128; const g = c.getContext("2d"); g.strokeStyle = "#fffbe8"; g.lineWidth = 9; g.lineCap = "round"; g.shadowColor = "rgba(0,0,0,.6)"; g.shadowBlur = 8; for (let i = 0; i < 3; i++) for (const s of [0, Math.PI]) { g.beginPath(); g.arc(64, 64, 22 + i * 15, s - .55, s + .55); g.stroke(); } return new THREE.CanvasTexture(c); })();
+  function startFilm() {
+    const clips = pickClips(); if (!clips.length || film) return; audioInit(); goLandscape();
+    if (!cast.hero) { cast.hero = makeAvatar(NET.name || "Вы"); const w = new THREE.Sprite(new THREE.SpriteMaterial({ map: waveTex, transparent: true, depthWrite: false })); w.position.y = .275; cast.hero.g.add(w); cast.hero.wave = w; }
+    film = { clips, i: -1, clip: null, hero: { x: st.x, y: 0, z: st.z, a: st.a }, ear: { x: st.x, z: st.z, a: 0 }, src: null };
+    win.hidden = true; gameEl.classList.add("film"); dangerEl.style.opacity = 0; if (master) master.gain.value = .45; nextClip();
+  }
+  function hush() { if (film.src) { try { film.src.stop(); } catch (e) {} film.src = null; } for (const d of cast.dinos) { if (d.gv) stopGrowl(d); d.g.visible = false; d.id = null; } for (const p of cast.people.values()) p.g.visible = false; human.visible = false; }
+  function nextClip() {
+    hush(); film.i++; if (film.i >= film.clips.length) { endFilm(); return; }
+    const c = film.clip = film.clips[film.i]; Object.assign(film, { k: 0, shot: null, walk: 0, cutOn: false, chomps: 0, fresh: true, lastAng: null, T0: nowS() });
+    capEl.textContent = FILM_CAP[c.kind]; numEl.textContent = (film.i + 1) + " / " + film.clips.length;
+    if (c.voice && actx) { const buf = actx.createBuffer(1, c.voice.pcm.length, c.voice.sr), o = buf.getChannelData(0); for (let i = 0; i < o.length; i++) o[i] = c.voice.pcm[i] / 32768;
+      // quiet voices are raised to a common loudness
+      const s = actx.createBufferSource(), g = actx.createGain(), k = actx.createDynamicsCompressor(), T = actx.currentTime, V = Math.min(12, .95 / Math.max(.02, c.voice.peak)); s.buffer = buf; g.gain.setValueAtTime(0, T); g.gain.linearRampToValueAtTime(V, T + .15); g.gain.setValueAtTime(V, T + Math.max(.2, c.len - .25)); g.gain.linearRampToValueAtTime(0, T + c.len); s.connect(g).connect(k).connect(actx.destination); s.start(); film.src = s; }
+  }
+  function endFilm() {
+    if (!film) return; hush(); cast.hero.g.visible = false; film = null; human.userData.shirt.color.set(0x2a6ad1); gameEl.classList.remove("film"); fadeEl.style.opacity = 0; if (master) master.gain.value = .9;
+    for (const d of dinos) d.g.visible = true; win.hidden = false; prizeBtn.textContent = "Посмотреть ещё раз"; prizeBtn.focus();
+  }
+  // the recorded state at time t, between two frames
+  function frameAt(F, t) {
+    let k = 0, hi = F.length - 1; while (hi - k > 1) { const m = (k + hi) >> 1; if (F[m].t <= t) k = m; else hi = m; }
+    const p = F[k], q = F[Math.min(F.length - 1, k + 1)], u = q.t > p.t ? Math.max(0, Math.min(1, (t - p.t) / (q.t - p.t))) : 0, L = (a, b) => a + (b - a) * u, A = (a, b) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * u;
+    const mixIn = (list, other) => list.map(d => { const e = other.find(o => o.id === d.id); return e && Math.hypot(e.x - d.x, e.z - d.z) < 1 ? Object.assign({}, d, { x: L(d.x, e.x), y: L(d.y, e.y), z: L(d.z, e.z), a: A(d.a, e.a), anger: L(d.anger || 0, e.anger || 0), ph: L(d.ph || 0, e.ph || 0) }) : d; });
+    return { x: L(p.x, q.x), y: L(p.y, q.y), z: L(p.z, q.z), a: A(p.a, q.a), v: L(p.v, q.v), cut: p.cut && { ...p.cut, t: q.cut ? L(p.cut.t, q.cut.t) : p.cut.t }, d: mixIn(p.d, q.d), p: mixIn(p.p, q.p) };
+  }
+  const roomAt = (x, z, r = .18, q = .13) => { for (const [a, b] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r], [q, q], [-q, q], [q, -q], [-q, -q]]) { const i = idxOf(x + a, z + b); if (bits[i] || tall[i]) return false; } return x > .1 && z > .1 && x < W / K - .1 && z < H / K - .1; };
+  // how much of the view from a camera at height y to a person's chest is hidden behind things
+  const hidden = (x1, z1, y, x2, z2, y2 = .24) => { const n = Math.ceil(Math.hypot(x2 - x1, z2 - z1) * K); let c = 0; for (let i = 1; i < n - 1; i++) { const u = i / n; if (collH[idxOf(x1 + (x2 - x1) * u, z1 + (z2 - z1) * u)] > y + (y2 - y) * u) c++; } return Math.min(1, c * .3); };
+  // choose where to film the next few seconds from: the person must stay in view, the dinosaur if possible, and the angle must differ from the last one
+  function pickShot(t) {
+    const F = film.clip.F, path = [0, .7, 1.4, 2.1, 2.8, 3.6].map(s => frameAt(F, Math.min(F[F.length - 1].t, t + s))), mid = path[2], eat = mid.cut; let best = null, bs = -1e9;
+    // the catch is filmed from the side, with both of them in the picture
+    const ox = eat ? eat.hx + Math.cos(eat.face) * .4 : mid.x, oz = eat ? eat.hz + Math.sin(eat.face) * .4 : mid.z, ideal = eat ? 1.05 : 1.3;
+    for (let i = 0; i < 18; i++) for (const r of eat ? [.8, 1, 1.25, 1.6] : [.75, 1.15, 1.7, 2.4]) for (const y of eat ? [.45, .7] : [.32, .55, .85]) { const ang = i / 18 * 6.283, x = ox + Math.cos(ang) * r, z = oz + Math.sin(ang) * r; if (!roomAt(x, z)) continue;
+      let see = 0, beast = 0, tight = 0, front = 0;
+      for (const p of path) { if (Math.hypot(p.x - x, p.z - z) < .45) tight++; for (const d of p.d) if (Math.hypot(d.x - x, d.z - z) < .6) tight++;
+        if (!lineOfSight(x, z, p.x, p.z)) continue; see += 1 - hidden(x, z, y, p.x, p.z); front += Math.cos(Math.atan2(z - p.z, x - p.x) - p.a) / 6;
+        const m = p.d.filter(d => d.mode !== "calm").sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; if (m && lineOfSight(x, z, m.x, m.z)) beast += 1 - hidden(x, z, y, m.x, m.z, .4); }
+      const s = see * 1.3 + beast * .6 - tight * .8 - Math.abs(r - ideal) * .6 + rt[(i * 5 + film.i * 7 + Math.round(y * 9)) % 64] * .5 + (eat ? Math.abs(Math.sin(ang - eat.face)) * 2.2 : front * .9 - (film.lastAng === null ? 0 : Math.max(0, Math.cos(ang - film.lastAng)) * .9)); if (see >= 2.4 && s > bs) { bs = s; best = { x, z, ang, y }; } }
+    if (best) film.lastAng = best.ang; film.shot = { t, blind: 0, y: best ? best.y : .55, fix: best, len: eat ? 9 : 3.2 + rt[Math.round(t) % 64] * 1.4 };
+  }
+  function filmFrame(dt) {
+    const c = film.clip, u = nowS() - film.T0; if (u >= c.len) { nextClip(); if (!film) return; return filmFrame(dt); }
+    const t = c.a + u, s = frameAt(c.F, t), h = film.hero, moved = film.fresh ? 0 : Math.hypot(s.x - h.x, s.z - h.z), joy = c.kind === "finish" && u > c.peakT ? Math.abs(Math.sin((u - c.peakT) * 9)) : 0;
+    Object.assign(h, { x: s.x, y: s.y, z: s.z, a: s.a });
+    // the hero
+    const H1 = cast.hero, scared = s.d.some(d => d.mode === "chase" || d.mode === "rage"); film.walk += moved * 22; H1.g.visible = !s.cut; H1.g.position.set(s.x, s.y + joy * .07, s.z); H1.g.rotation.y = -s.a; H1.legL.rotation.z = Math.sin(film.walk) * .7; H1.legR.rotation.z = -Math.sin(film.walk) * .7;
+    const fl = joy ? 1.3 : scared || s.v > .5 ? Math.sin(u * 17) * 1.1 : 0; H1.armL.rotation.x = joy ? 2.6 : fl; H1.armR.rotation.x = joy ? -2.6 : -fl; H1.armL.rotation.z = joy ? 0 : -Math.sin(film.walk) * .5; H1.armR.rotation.z = joy ? 0 : Math.sin(film.walk) * .5; H1.armL.position.y = H1.armR.position.y = joy ? .25 : .19;
+    H1.wave.visible = s.v > .12; H1.wave.scale.setScalar(.14 + s.v * .22 + Math.sin(u * 40) * .012);
+    if (Math.floor(film.walk / Math.PI) !== Math.floor((film.walk - moved * 22) / Math.PI)) playerStep(.6);
+    // other players who were near
+    for (const p of s.p) { let a = cast.people.get(p.id); if (!a) cast.people.set(p.id, a = makeAvatar(p.n)); a.w = (a.w || 0) + Math.hypot(p.x - a.g.position.x, p.z - a.g.position.z) * 22; a.g.position.set(p.x, p.y, p.z); a.g.rotation.y = -p.a; a.legL.rotation.z = Math.sin(a.w) * .7; a.legR.rotation.z = -Math.sin(a.w) * .7; } for (const [k, a] of cast.people) a.g.visible = s.p.some(p => p.id === k);
+    // the dinosaurs
+    for (const d of cast.dinos) if (d.id !== null && !s.d.some(e => e.id === d.id)) { if (d.gv) stopGrowl(d); d.id = null; d.g.visible = false; }
+    for (const e of s.d) { let d = cast.dinos.find(q => q.id === e.id), first = !d; if (!d) { d = cast.dinos.find(q => q.id === null); if (!d) cast.dinos.push(d = Object.assign(makeDinoModel(), { actor: true })); d.id = e.id; d.prevMode = e.mode; d.phase = e.ph; }
+      const ph = d.phase; Object.assign(d, { x: e.x, y: e.y, z: e.z, a: e.a, anger: e.anger, phase: e.ph, mode: e.mode, dead: e.dead }); d.g.visible = true; d.g.rotation.x = e.dead ? Math.min(1.45, e.dead * 2.4) : 0;
+      if (s.cut && s.cut.id === e.id) { if (d.gv) stopGrowl(d); continue; }
+      if (d.mode !== d.prevMode) { if (!first && (d.mode === "alert" || d.mode === "rage")) sScream(d); d.prevMode = d.mode; }
+      if (hunting(d) && !d.dead) { startGrowl(d); updateGrowl(d); } else if (d.gv) stopGrowl(d);
+      if (!first && Math.floor(ph / Math.PI) !== Math.floor(d.phase / Math.PI)) sStep(d); poseDino(d, hunting(d) ? Math.sin(u * 20) * .05 : 0); }
+    // the catch scene, replayed by the same code as in the game
+    if (s.cut) { const d = cast.dinos.find(q => q.id === s.cut.id); if (!film.cutOn) { film.cutOn = true; film.shot = null; human.userData.shirt.color.copy(cast.hero.shirt.color); sTragic(); if (d) sScream(d); }
+      if (d) { human.position.set(s.cut.hx, 0, s.cut.hz); human.rotation.set(0, -s.cut.face, 0); human.scale.setScalar(1); human.visible = true; poseCatch(s.cut, d, s.cut.t); if (s.cut.t > 1.5 && film.chomps < 5 && s.cut.t > 1.5 + film.chomps * .4) { film.chomps++; sChomp(); } } } else human.visible = false;
+    // the camera
+    if (!film.shot || t - film.shot.t > film.shot.len && c.len - u > 1.4 || film.shot.blind > .35) { pickShot(t); film.look = null; }
+    const S = film.shot, foe = s.d.filter(d => hunting(d) || s.cut).sort((a, b) => Math.hypot(a.x - s.x, a.z - s.z) - Math.hypot(b.x - s.x, b.z - s.z))[0], pull = foe && Math.hypot(foe.x - s.x, foe.z - s.z) < 1.8 ? .32 : 0;
+    let cx, cz, cy = S.y; const tx = s.x + (pull ? (foe.x - s.x) * pull : 0), tz = s.z + (pull ? (foe.z - s.z) * pull : 0);
+    if (S.fix) { cx = S.fix.x; cz = S.fix.z; S.blind = lineOfSight(cx, cz, s.x, s.z) && Math.hypot(cx - s.x, cz - s.z) > .3 ? 0 : S.blind + dt; if (!s.cut && s.d.some(d => Math.hypot(d.x - cx, d.z - cz) < .5)) S.blind = 1; }
+    else { // nowhere to stand: ride along, in front when there is something behind
+      const back = s.a + (foe ? 0 : Math.PI) + .35; if (S.dir === undefined) S.dir = back; S.dir += Math.atan2(Math.sin(back - S.dir), Math.cos(back - S.dir)) * Math.min(1, dt * 3); let r = .1; while (r < 1 && !bits[idxOf(s.x + Math.cos(S.dir) * (r + .12), s.z + Math.sin(S.dir) * (r + .12))]) r += .05; cx = s.x + Math.cos(S.dir) * r; cz = s.z + Math.sin(S.dir) * r; cy = r < .5 ? .75 : .5; }
+    const L = film.look || (film.look = { x: tx, z: tz, y: .27 }), k = 1 - Math.exp(-dt * 9); L.x += (tx - L.x) * k; L.z += (tz - L.z) * k; L.y += (.27 + s.y * .6 - L.y) * k;
+    const sway = reduce ? 0 : .008 + (foe ? .008 : 0); camera.position.set(cx + Math.sin(u * 1.9) * sway, cy + Math.sin(u * 2.7) * sway, cz + Math.cos(u * 1.6) * sway); camera.lookAt(L.x, L.y, L.z);
+    Object.assign(film.ear, { x: cx, z: cz, a: Math.atan2(L.z - cz, L.x - cx) });
+    fadeEl.style.opacity = Math.max(0, 1 - u / .35, 1 - (c.len - u) / .35);
+    if (film.fresh) { film.fresh = false; for (let i = 0; i < 6; i++) blendEnv(1); }
+    for (const d of dinos) d.g.visible = false; for (const p of Object.values(NET.players)) p.av.g.visible = false;
+  }
+  prizeBtn.addEventListener("click", startFilm); document.getElementById("filmSkip").addEventListener("click", () => { if (film) nextClip(); }); document.getElementById("filmEnd").addEventListener("click", endFilm);
 
   // ---------- minimap ----------
   const mini = document.getElementById("mini"), mg = mini.getContext("2d");
@@ -2093,7 +2313,7 @@ const MAZE = {"w":284,"h":266,"grid":"//////////////////////////////////////////
   const env = { sky: new THREE.Color(BIOMES[0].sky), fog: new THREE.Color(BIOMES[0].fog), hs: new THREE.Color(BIOMES[0].hs), hg: new THREE.Color(BIOMES[0].hg), near: BIOMES[0].near, far: BIOMES[0].far, hi: BIOMES[0].hi, sun: BIOMES[0].sun, torch: BIOMES[0].torch };
   const tmpC = new THREE.Color();
   function blendEnv(dt) {
-    const b = ZONE[zoneAt(st.x, st.z)], k = 1 - Math.exp(-dt * 1.6);
+    const at = film ? film.hero : st, b = ZONE[zoneAt(at.x, at.z)], k = 1 - Math.exp(-dt * 1.6);
     env.sky.lerp(tmpC.set(b.sky), k); env.fog.lerp(tmpC.set(b.fog), k); env.hs.lerp(tmpC.set(b.hs), k); env.hg.lerp(tmpC.set(b.hg), k);
     env.near += (b.near - env.near) * k; env.far += (b.far - env.far) * k; env.hi += (b.hi - env.hi) * k; env.sun += (b.sun - env.sun) * k; env.torch += (b.torch - env.torch) * k;
     scene.background.copy(env.sky); scene.fog.color.copy(env.fog); scene.fog.near = env.near; scene.fog.far = env.far;
@@ -2106,11 +2326,11 @@ const MAZE = {"w":284,"h":266,"grid":"//////////////////////////////////////////
   function frame(now) {
     watchSpeed((now - last) / 1000);
     const dt = Math.min(.05, (now - last) / 1000); last = now;
-    update(dt); worldUpdate(dt); netTick(dt); blendEnv(dt); updateTorches(now);
+    update(dt); worldUpdate(dt); netTick(dt); recTick(dt); if (film) filmFrame(dt); blendEnv(dt); updateTorches(now);
     landBob *= Math.exp(-dt * 10);
     const y = EYE + st.y - landBob + (reduce || !st.ground ? 0 : Math.sin(bob) * .015);
-    if (!cut) { camera.position.set(st.x, y, st.z); camera.lookAt(st.x + Math.cos(st.a), y + Math.tan(pitch), st.z + Math.sin(st.a)); }
-    torch.position.set(st.x + Math.cos(st.a) * .1, .5 + st.y, st.z + Math.sin(st.a) * .1);
+    if (!cut && !film) { camera.position.set(st.x, y, st.z); camera.lookAt(st.x + Math.cos(st.a), y + Math.tan(pitch), st.z + Math.sin(st.a)); }
+    const at = film ? film.hero : st; torch.position.set(at.x + Math.cos(at.a) * .1, .5 + at.y, at.z + Math.sin(at.a) * .1);
     torch.intensity = env.torch * (1 + (reduce ? 0 : Math.sin(now * .013) * .05 + Math.sin(now * .029) * .04));
     // compass: north is the top of the drawing (−z); the dial turns so your facing direction is at the top
     const bearing = Math.atan2(Math.cos(st.a), -Math.sin(st.a)) * 180 / Math.PI;
