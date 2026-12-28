@@ -85,6 +85,7 @@ button { font: inherit; cursor: pointer; }
 .touch .hud { left: calc(16px + env(safe-area-inset-left, 0px)); right: calc(16px + env(safe-area-inset-right, 0px)); }
 .overlay { overflow: auto; align-items: safe center; }
 @media (max-height: 480px) { .card { padding: 14px 18px; gap: 8px; max-width: 40rem; } .card h1 { font-size: 30px; } .card p { font-size: 13px; line-height: 1.35; } .keys { font-size: 12.5px; gap: 3px 12px; } #compass { width: 56px; height: 56px; } .stat { padding: 5px 9px; font-size: 12px; } }
+.mic:not(:has(.bad, #micMsg:not(:empty))) { display: none; }
 .mic { display: grid; gap: 6px; justify-items: start; }
 .mic p { margin: 0; font-size: 13px; line-height: 1.4; color: #3e4430; } .mic p.bad { color: #9a1a10; font-weight: 700; }
 .mic button, #filmBar button { background: rgba(255,255,255,.6); color: var(--ink); border: 1.5px solid var(--graphite); border-radius: 6px; padding: 6px 14px; font-size: 14px; font-weight: 700; }
@@ -155,9 +156,6 @@ button { font: inherit; cursor: pointer; }
           <label for="pcode">Пароль из 4 цифр<input id="pcode" name="pcode" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="••••"></label>
         </div>
         <div class="mic">
-          <p>На финише ждёт приз, и для него нужен ваш голос. Он записывается во время игры, хранится только в этой вкладке и никуда не отправляется.</p>
-          <button type="button" id="micBtn">Включить микрофон</button>
-          <span class="meter" id="micMeter" hidden><i></i></span>
           <p id="micMsg" role="status"></p>
           <button type="button" id="micSkip" hidden>Играть без голоса</button>
         </div>
@@ -1180,7 +1178,7 @@ const MAZE = {"w":284,"h":266,"grid":"//////////////////////////////////////////
     releaseMouse();
     st.won = true; st.running = false;
     // keep recording for a moment: the shout of joy belongs in the film
-    mark("finish", 6, nowS()); rec.tail = 2.8; prizeBtn.disabled = true; prizeBtn.textContent = "Монтируем приз…"; prizeNote.textContent = "";
+    mark("finish", 6, nowS()); rec.tail = 2.8; rec.tailEnd = nowS() + 2.8; prizeBtn.disabled = true; prizeBtn.textContent = "Монтируем приз…"; prizeNote.textContent = "";
     document.getElementById("result").textContent = fmt(st.t) + " · " + Math.round(st.d) + " м · мест " + st.lands.length + "/28";
     let best = null; try { best = parseFloat(localStorage.getItem("sticker-maze-best" + ROOM)); } catch (e) {}
     const bestEl = document.getElementById("best");
@@ -2106,7 +2104,7 @@ const MAZE = {"w":284,"h":266,"grid":"//////////////////////////////////////////
   // The last half a minute of movement and voice is always kept in memory. When something happens (spotted, chased, caught,
   // escaped, a shout, the finish) that stretch is cut out as a clip. Nothing leaves this browser tab.
   const mic = { on: false, skip: false, asking: false, stream: null, node: null, chunks: [], db: -90, floor: -55, level: 0, loud: 0 };
-  const micMsg = document.getElementById("micMsg"), micBtn = document.getElementById("micBtn"), micSkip = document.getElementById("micSkip"), micFills = document.querySelectorAll(".meter i"), micWrap = document.getElementById("micWrap");
+  const micMsg = document.getElementById("micMsg"), micSkip = document.getElementById("micSkip"), micFills = document.querySelectorAll(".meter i"), micWrap = document.getElementById("micWrap");
   const KEEP = 28, nowS = () => performance.now() / 1000;
   function onVoice(f, d) {
     let e = 0, dc = 0; for (let i = 0; i < d.length; i++) dc += d[i]; dc /= d.length;
@@ -2128,7 +2126,7 @@ const MAZE = {"w":284,"h":266,"grid":"//////////////////////////////////////////
     }
     src.connect(mic.node); mic.node.connect(mute); mic.src = src;
   }
-  function showMic(text, bad) { micMsg.textContent = text; micMsg.classList.toggle("bad", !!bad); micBtn.hidden = mic.on; micSkip.hidden = !bad; document.getElementById("micMeter").hidden = !mic.on; micWrap.hidden = !mic.on; }
+  function showMic(text, bad) { micMsg.textContent = text; micMsg.classList.toggle("bad", !!bad); micSkip.hidden = !bad; micWrap.hidden = !mic.on; }
   // true when the microphone is ready
   async function askMic() {
     if (mic.on) return true; if (mic.asking) return false;
@@ -2136,15 +2134,14 @@ const MAZE = {"w":284,"h":266,"grid":"//////////////////////////////////////////
     mic.asking = true; showMic("Разрешите доступ к микрофону в окне браузера.");
     try {
       const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false } });
-      await listen(s); mic.stream = s; mic.on = true; mic.skip = false; showMic("Микрофон включён. Скажите что-нибудь: полоска должна двигаться.");
-      s.getAudioTracks()[0].addEventListener("ended", () => { mic.on = false; mic.chunks = []; mic.level = 0; showMic("Микрофон отключился. Включите его ещё раз.", true); });
+      await listen(s); mic.stream = s; mic.on = true; mic.skip = false; showMic("");
+      s.getAudioTracks()[0].addEventListener("ended", () => { mic.on = false; mic.chunks = []; mic.level = 0; showMic("Микрофон отключился. Подключите его и войдите заново.", true); });
     } catch (e) {
       showMic(e.name === "NotFoundError" ? "Микрофон не найден. Подключите его и попробуйте ещё раз." : e.name === "NotReadableError" ? "Микрофон занят другой программой. Закройте её и попробуйте ещё раз." : "Нет доступа к микрофону. Разрешите его в настройках сайта (значок слева от адреса) и попробуйте ещё раз.", true);
     }
     mic.asking = false; return mic.on;
   }
   const micLive = v => { if (mic.stream) for (const t of mic.stream.getAudioTracks()) t.enabled = v; };
-  micBtn.addEventListener("click", askMic);
   micSkip.addEventListener("click", () => { mic.skip = true; loginForm.requestSubmit(); });
 
   // ---- recording ----
@@ -2177,13 +2174,13 @@ const MAZE = {"w":284,"h":266,"grid":"//////////////////////////////////////////
     }
     // a moment is cut out once it is over
     if (rec.marks.length) { const last = Math.max(...rec.marks.map(m => m.t)), first = Math.min(...rec.marks.map(m => m.t)), hard = rec.marks.some(m => m.kind === "caught" || m.kind === "finish"); if (!hard && (t > last + 3.2 && !(st.running && rec.near < 3) || t - first > 11)) cutClip(); else if (hard && rec.tail <= 0 && t > last + 4.6) cutClip(); }
-    if (rec.tail > 0) { rec.tail -= dt; if (rec.tail <= 0) { cutClip(); micLive(false); const n = pickClips().length; prizeBtn.disabled = !n; prizeBtn.textContent = "Смотреть приз"; prizeNote.textContent = n ? "Фильм о вашем пути: самые острые моменты со стороны" + (mic.on ? " и ваш голос." : ".") : ""; if (n) prizeBtn.focus(); } }
+    if (rec.tail > 0) { rec.tail = rec.tailEnd - t; if (rec.tail <= 0) { cutClip(); micLive(false); const n = pickClips().length; prizeBtn.disabled = !n; prizeBtn.textContent = "Смотреть приз"; prizeNote.textContent = n ? "Фильм о вашем пути: самые острые моменты со стороны" + (mic.on ? " и ваш голос." : ".") : ""; if (n) prizeBtn.focus(); } }
   }
   function cutClip() {
     const M = rec.marks; rec.marks = []; if (!M.length) return;
     const best = M.reduce((a, b) => b.score > a.score ? b : a), same = M.filter(m => m.run === best.run), after = { caught: 4.4, finish: 2.5 }[best.kind] || 2.8;
     let b = Math.max(best.t + after, Math.min(best.t + 6, Math.max(...same.map(m => m.t)) + 2.5)), a = Math.max(best.t - 7, Math.min(best.t - 4, Math.min(...same.map(m => m.t)) - 2)); if (best.kind === "caught") b = best.t + 4.4;
-    a = Math.max(a, rec.lastEnd); const F = rec.frames.filter(f => f.run === best.run && f.t >= a && f.t <= b); if (F.length < 25) return;
+    a = Math.max(a, rec.lastEnd); const F = rec.frames.filter(f => f.run === best.run && f.t >= a && f.t <= b); if (F.length < 8 || F[F.length - 1].t - F[0].t < 1.2) return;
     a = F[0].t; b = F[F.length - 1].t; rec.lastEnd = b; let voice = null, loud = 0, peak = 0;
     if (mic.on && mic.chunks.length) { const sr = actx.sampleRate, off = nowS() - actx.currentTime, f0 = Math.round((a - off + .05) * sr), n = Math.ceil((b - a) * sr); voice = new Int16Array(n);
       for (const c of mic.chunks) { const at = c.f - f0; if (at + c.pcm.length <= 0 || at >= n) continue; const from = Math.max(0, -at), to = Math.min(c.pcm.length, n - at); voice.set(c.pcm.subarray(from, to), at + from); loud = Math.max(loud, c.level); }
